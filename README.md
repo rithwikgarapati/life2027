@@ -59,3 +59,11 @@ curl -fsS -H 'Content-Type: application/json' \
   -d '{"title":"Plan the week","due_date":"2027-01-10"}' \
   http://127.0.0.1:5000/api/tickets
 ```
+
+## Run backend tests
+
+```sh
+.venv/bin/python -m unittest discover -s tests -v
+```
+
+The tests use Flask's test client and create a fresh temporary SQLite database for each case. You can run them with the local server stopped.
