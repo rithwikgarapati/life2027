@@ -295,3 +295,24 @@ progress::-moz-progress-bar { background: #3f6c50; }
   gap: 8px;
   margin-top: 22px;
 }
+
+.ticket[draggable="true"] { cursor: grab; }
+.ticket[draggable="true"]:active { cursor: grabbing; }
+
+.lane[data-drop-target] {
+  border-color: var(--lane-color);
+  background: var(--lane-tint);
+}
+
+.ticket-move {
+  display: block;
+  max-width: 100%;
+  margin-top: 12px;
+  padding: 4px 6px;
+  border: 1px solid #d5ddce;
+  border-radius: 6px;
+  background: #f5f6ef;
+  color: #435041;
+  cursor: pointer;
+  font-size: .77rem;
+}

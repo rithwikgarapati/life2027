@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { listTickets } from './api.js';
+import { listTickets, moveTicket } from './api.js';
 import Board from './Board.jsx';
 import TicketForm from './TicketForm.jsx';
 
@@ -8,6 +8,8 @@ export default function App() {
   const [tickets, setTickets] = useState(null);
   const [loadError, setLoadError] = useState('');
   const [attempt, setAttempt] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState('');
 
   useEffect(() => {
     const controller = new AbortController();
@@ -23,6 +25,23 @@ export default function App() {
 
   const completed = tickets?.filter((ticket) => ticket.status === 'done').length ?? 0;
 
+  async function move(ticket, status, restoreFocus) {
+    if (busy || ticket.status === status) return;
+    setBusy(true);
+    setActionError('');
+    try {
+      const updated = await moveTicket(ticket.id, status);
+      setTickets((items) => items.map((item) => item.id === updated.id ? updated : item));
+    } catch (error) {
+      setActionError(error.message);
+    } finally {
+      setBusy(false);
+      if (restoreFocus) {
+        requestAnimationFrame(() => document.getElementById(`move-ticket-${ticket.id}`)?.focus());
+      }
+    }
+  }
+
   return (
     <>
       <header className="site-header">
@@ -34,7 +53,7 @@ export default function App() {
       <main className="frame workspace">
         <div className="workspace-heading">
           <h1>Task board</h1>
-          <button className="button primary" type="button" disabled={tickets === null}
+          <button className="button primary" type="button" disabled={tickets === null || busy}
             onClick={() => ticketForm.current.showModal()}>
             <span aria-hidden="true">＋</span> New ticket
           </button>
@@ -58,7 +77,8 @@ export default function App() {
                 <span>{completed} of {tickets.length} done</span>
               </div>
             </div>
-            <Board tickets={tickets} />
+            {actionError && <p className="form-error" role="alert">{actionError}</p>}
+            <Board tickets={tickets} onMove={move} busy={busy} />
           </>
         )}
         <TicketForm dialog={ticketForm} onCreate={(ticket) => {

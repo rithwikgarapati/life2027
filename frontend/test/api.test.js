@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createTicket, listTickets } from '../src/api.js';
+import { createTicket, listTickets, moveTicket } from '../src/api.js';
 
 test('lists visible tickets through the Flask API', async (context) => {
   const tickets = [{ id: 1, status: 'todo' }];
@@ -27,4 +27,14 @@ test('preserves the API error so the user can correct the form', async (context)
     Response.json({ error: 'Invalid due date.' }, { status: 400 })
   ));
   await assert.rejects(createTicket({}), /Invalid due date/);
+});
+
+test('moves a ticket through the status endpoint', async (context) => {
+  const updated = { id: 4, status: 'in_progress' };
+  const fetch = context.mock.method(globalThis, 'fetch', async () => Response.json(updated));
+  assert.deepEqual(await moveTicket(4, 'in_progress'), updated);
+  const [url, options] = fetch.mock.calls[0].arguments;
+  assert.equal(url, '/api/tickets/4/status');
+  assert.equal(options.method, 'PATCH');
+  assert.deepEqual(JSON.parse(options.body), { status: 'in_progress' });
 });
