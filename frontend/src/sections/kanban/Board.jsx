@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Ticket from './Ticket.jsx';
 import { TicketStatus } from './ticketStatus.js';
 
@@ -29,6 +29,17 @@ const columns = [
 // Group tickets by status and render each column with its count and cards.
 export default function Board({ tickets, onMove, busy }) {
   const [dragged, setDragged] = useState(null);
+  const [now, setNow] = useState(Date.now);
+
+  useEffect(() => {
+    const refreshClock = () => setNow(Date.now());
+    const timer = window.setInterval(refreshClock, 60_000);
+    document.addEventListener('visibilitychange', refreshClock);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', refreshClock);
+    };
+  }, []);
 
   function startDrag(event, ticket) {
     event.dataTransfer.setData('text/plain', String(ticket.id));
@@ -71,7 +82,7 @@ export default function Board({ tickets, onMove, busy }) {
             ) : (
               <ul role="list" className="grid gap-3">
                 {visible.map((ticket) => (
-                  <Ticket key={ticket.id} ticket={ticket} busy={busy} onMove={onMove}
+                  <Ticket key={ticket.id} ticket={ticket} now={now} busy={busy} onMove={onMove}
                     statusOptions={columns}
                     onDragStart={(event) => startDrag(event, ticket)}
                     onDragEnd={() => setDragged(null)} />
