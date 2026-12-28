@@ -323,3 +323,16 @@ progress::-moz-progress-bar { background: #3f6c50; }
 }
 
 .ticket[data-urgent] time { color: #983b39; font-weight: 650; }
+
+.workspace-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.action-feedback {
+  margin: 0 0 12px;
+  color: #435041;
+  font-size: .875rem;
+}
+.action-feedback:empty { margin: 0; }

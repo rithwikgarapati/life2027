@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { listTickets, moveTicket } from './api.js';
+import { archiveCompletedTickets, listTickets, moveTicket } from './api.js';
 import Board from './Board.jsx';
 import TicketForm from './TicketForm.jsx';
 
@@ -10,6 +10,7 @@ export default function App() {
   const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState('');
+  const [archiveMessage, setArchiveMessage] = useState('');
 
   useEffect(() => {
     const controller = new AbortController();
@@ -29,6 +30,7 @@ export default function App() {
     if (busy || ticket.status === status) return;
     setBusy(true);
     setActionError('');
+    setArchiveMessage('');
     try {
       const updated = await moveTicket(ticket.id, status);
       setTickets((items) => items.map((item) => item.id === updated.id ? updated : item));
@@ -39,6 +41,23 @@ export default function App() {
       if (restoreFocus) {
         requestAnimationFrame(() => document.getElementById(`move-ticket-${ticket.id}`)?.focus());
       }
+    }
+  }
+
+  async function archive() {
+    if (busy || completed === 0) return;
+    setBusy(true);
+    setActionError('');
+    setArchiveMessage('');
+    try {
+      const count = await archiveCompletedTickets();
+      setArchiveMessage(count === 1 ? 'Archived 1 ticket.' : `Archived ${count} tickets.`);
+      setTickets(null);
+      setAttempt((value) => value + 1);
+    } catch (error) {
+      setActionError(error.message);
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -53,11 +72,17 @@ export default function App() {
       <main className="frame workspace">
         <div className="workspace-heading">
           <h1>Task board</h1>
-          <button className="button primary" type="button" disabled={tickets === null || busy}
-            onClick={() => ticketForm.current.showModal()}>
-            <span aria-hidden="true">＋</span> New ticket
-          </button>
+          <div className="workspace-actions">
+            <button className="button" type="button" disabled={busy || completed === 0}
+              onClick={archive}>Archive completed tickets</button>
+            <button className="button primary" type="button" disabled={tickets === null || busy}
+              onClick={() => ticketForm.current.showModal()}>
+              <span aria-hidden="true">＋</span> New ticket
+            </button>
+          </div>
         </div>
+        <p className="action-feedback" role="status">{archiveMessage}</p>
+        {actionError && <p className="form-error" role="alert">{actionError}</p>}
         {loadError ? (
           <div className="notice" role="alert">
             <p>{loadError}</p>
@@ -77,11 +102,11 @@ export default function App() {
                 <span>{completed} of {tickets.length} done</span>
               </div>
             </div>
-            {actionError && <p className="form-error" role="alert">{actionError}</p>}
             <Board tickets={tickets} onMove={move} busy={busy} />
           </>
         )}
         <TicketForm dialog={ticketForm} onCreate={(ticket) => {
+          setArchiveMessage('');
           setTickets((items) => [...items, ticket]);
         }} />
       </main>
