@@ -13,3 +13,15 @@ export async function listTickets(signal) {
   const { tickets } = await request('', { signal });
   return tickets;
 }
+
+function jsonRequest(method, body) {
+  return {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  };
+}
+
+export function createTicket(fields) {
+  return request('', jsonRequest('POST', fields));
+}

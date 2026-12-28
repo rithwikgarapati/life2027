@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { listTickets } from './api.js';
 import Board from './Board.jsx';
+import TicketForm from './TicketForm.jsx';
 
 export default function App() {
+  const ticketForm = useRef(null);
   const [tickets, setTickets] = useState(null);
   const [loadError, setLoadError] = useState('');
   const [attempt, setAttempt] = useState(0);
@@ -32,6 +34,10 @@ export default function App() {
       <main className="frame workspace">
         <div className="workspace-heading">
           <h1>Task board</h1>
+          <button className="button primary" type="button" disabled={tickets === null}
+            onClick={() => ticketForm.current.showModal()}>
+            <span aria-hidden="true">＋</span> New ticket
+          </button>
         </div>
         {loadError ? (
           <div className="notice" role="alert">
@@ -55,6 +61,9 @@ export default function App() {
             <Board tickets={tickets} />
           </>
         )}
+        <TicketForm dialog={ticketForm} onCreate={(ticket) => {
+          setTickets((items) => [...items, ticket]);
+        }} />
       </main>
     </>
   );
