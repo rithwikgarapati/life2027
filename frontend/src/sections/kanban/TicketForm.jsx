@@ -4,7 +4,7 @@ import Button from './Button.jsx';
 
 const fieldClass = 'mt-1.5 block w-full rounded-md border border-stone-300 bg-stone-50 px-3 py-2 font-normal';
 
-export default function TicketForm({ dialog, ticket, onCreate, onUpdate }) {
+export default function TicketForm({ dialog, ticket, onCreate, onUpdate, onClose }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
@@ -47,6 +47,7 @@ export default function TicketForm({ dialog, ticket, onCreate, onUpdate }) {
       onClose={(event) => {
         event.currentTarget.querySelector('form').reset();
         setError('');
+        onClose();
       }}>
       <form key={ticket?.id ?? 'new'} onSubmit={submit}>
         <h2 className="mb-5 font-serif text-3xl tracking-tight" id="ticket-form-title">{ticket ? 'Edit ticket' : 'New ticket'}</h2>
