@@ -1,4 +1,5 @@
 from datetime import date
+from enum import StrEnum
 import re
 
 from flask import Blueprint, abort, request
@@ -7,8 +8,13 @@ from .db import get_db, transaction
 from .validation import json_object
 
 routes = Blueprint("tickets", __name__, url_prefix="/api/tickets")
-STATUSES = ("todo", "in_progress", "done")
 MAX_SQLITE_ID = 2**63 - 1
+
+
+class TicketStatus(StrEnum):
+    TODO = "todo"
+    IN_PROGRESS = "in_progress"
+    DONE = "done"
 
 
 @routes.get("")
@@ -62,8 +68,11 @@ def create_ticket():
 @routes.patch("/<int:ticket_id>/status")
 def move_ticket(ticket_id):
     status = json_object().get("status")
-    if status not in STATUSES:
-        abort(400, "Status must be todo, in_progress, or done.")
+    if status not in TicketStatus:
+        abort(
+            400,
+            f"Status must be {TicketStatus.TODO}, {TicketStatus.IN_PROGRESS}, or {TicketStatus.DONE}.",
+        )
     if not 1 <= ticket_id <= MAX_SQLITE_ID:
         abort(404, "Ticket not found.")
 
@@ -73,15 +82,15 @@ def move_ticket(ticket_id):
             """
             UPDATE tickets
             SET status = :status,
-                completed_at = CASE WHEN :status = 'done'
+                completed_at = CASE WHEN :status = :done
                     THEN coalesce(completed_at, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
                     ELSE NULL
                 END,
-                archived_at = CASE WHEN :status = 'done' THEN archived_at ELSE NULL END
+                archived_at = CASE WHEN :status = :done THEN archived_at ELSE NULL END
             WHERE id = :ticket_id
             RETURNING *
             """,
-            {"status": status, "ticket_id": ticket_id},
+            {"status": status, "ticket_id": ticket_id, "done": TicketStatus.DONE},
         ).fetchone()
         if updated is None:
             abort(404, "Ticket not found.")
@@ -96,8 +105,9 @@ def archive_completed_tickets():
         result = connection.execute(
             """
             UPDATE tickets SET archived_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-            WHERE status = 'done' AND archived_at IS NULL
-            """
+            WHERE status = :done AND archived_at IS NULL
+            """,
+            {"done": TicketStatus.DONE},
         )
     return {"archived_count": result.rowcount}
 
