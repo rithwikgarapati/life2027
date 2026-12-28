@@ -47,7 +47,7 @@ export default function KanbanPage() {
   return (
     <>
       <div className="mb-7 flex flex-wrap items-center justify-between gap-4">
-        <h1 className="font-serif text-[clamp(3.2rem,7vw,5.8rem)] leading-none tracking-[-0.075em]">Task board</h1>
+        <h1 className="font-serif text-[clamp(2.75rem,5vw,4.75rem)] leading-none tracking-[-0.075em]">Task board</h1>
         <Button primary type="button" disabled={tickets === null || busy}
           onClick={() => ticketForm.current.showModal()}>
           <span aria-hidden="true">＋</span> New ticket
@@ -66,13 +66,13 @@ export default function KanbanPage() {
         <p className="py-4" role="status">Loading tickets…</p>
       ) : (
         <>
-          <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl
-              border border-green-100 bg-green-50 px-4 py-3 text-sm font-semibold text-green-950">
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-3
+              border-b border-stone-200 pb-4 text-sm text-stone-600">
             <span>{tickets.length} {tickets.length === 1 ? 'ticket' : 'tickets'} on board</span>
             <div className="flex items-center gap-3">
-              <progress className="h-2 w-20 appearance-none overflow-hidden rounded-full bg-green-100
-                  accent-green-800 sm:w-32 [&::-webkit-progress-bar]:bg-green-100
-                  [&::-webkit-progress-value]:bg-green-800 [&::-moz-progress-bar]:bg-green-800"
+              <progress className="h-1.5 w-16 appearance-none overflow-hidden rounded-full bg-stone-200
+                  accent-green-700 sm:w-24 [&::-webkit-progress-bar]:bg-stone-200
+                  [&::-webkit-progress-value]:bg-green-700 [&::-moz-progress-bar]:bg-green-700"
                 value={completed} max={tickets.length || 1} aria-label="Tickets completed" />
               <span>{completed} of {tickets.length} done</span>
             </div>
