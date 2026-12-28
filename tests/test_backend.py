@@ -178,6 +178,9 @@ class BackendTest(TestCase):
             client.get("/api/tickets?include_archived=maybe"),
             client.get("/api/tickets/completed?year=bad"),
         ]
+        invalid_requests.append(
+            client.patch(f"/api/tickets/{ticket['id']}/status", json={"status": ["done"]})
+        )
         for response in invalid_requests:
             with self.subTest(path=response.request.path, response=response.get_json()):
                 self.assertEqual(response.status_code, 400)
