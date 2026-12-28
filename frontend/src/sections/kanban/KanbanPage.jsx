@@ -25,7 +25,7 @@ export default function KanbanPage() {
   return (
     <>
       <div className="mb-7 flex flex-wrap items-center justify-between gap-4">
-        <h1 className="font-serif text-5xl tracking-tight md:text-7xl">Task board</h1>
+        <h1 className="font-serif text-[clamp(2.75rem,5vw,4.75rem)] leading-none tracking-[-0.075em]">Task board</h1>
       </div>
       {loadError ? (
         <div className="space-y-2 py-4" role="alert">
@@ -40,10 +40,14 @@ export default function KanbanPage() {
         <p className="py-4" role="status">Loading tickets…</p>
       ) : (
         <>
-          <div className="mb-6 flex flex-wrap items-center justify-between gap-3 text-sm">
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-3
+              border-b border-stone-200 pb-4 text-sm text-stone-600">
             <span>{tickets.length} {tickets.length === 1 ? 'ticket' : 'tickets'} on board</span>
             <div className="flex items-center gap-3">
-              <progress className="w-24 accent-green-800" value={completed} max={tickets.length || 1} aria-label="Tickets completed" />
+              <progress className="h-1.5 w-16 appearance-none overflow-hidden rounded-full bg-stone-200
+                  accent-green-700 sm:w-24 [&::-webkit-progress-bar]:bg-stone-200
+                  [&::-webkit-progress-value]:bg-green-700 [&::-moz-progress-bar]:bg-green-700"
+                value={completed} max={tickets.length || 1} aria-label="Tickets completed" />
               <span>{completed} of {tickets.length} done</span>
             </div>
           </div>
