@@ -3,7 +3,7 @@ from pathlib import Path
 from flask import Flask, current_app
 from werkzeug.exceptions import HTTPException
 
-from . import db, sprints, tickets
+from . import db, tickets
 
 
 def create_app(config=None):
@@ -13,7 +13,6 @@ def create_app(config=None):
         app.config.update(config)
 
     app.teardown_appcontext(db.close_db)
-    app.register_blueprint(sprints.routes)
     app.register_blueprint(tickets.routes)
     app.register_error_handler(HTTPException, json_error)
 

@@ -1,3 +1,5 @@
+import sqlite3
+from contextlib import closing
 from datetime import datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -13,139 +15,175 @@ class BackendTest(TestCase):
             "TESTING": True,
             "DATABASE": Path(directory) / "test.sqlite3",
         }
-        self.client = create_app(self.config).test_client()
 
-    def start_sprint(self, month="2027-01"):
-        response = self.client.post("/api/sprints", json={"month": month})
+    def open_board(self):
+        return create_app(self.config).test_client()
+
+    def create_ticket(self, client, title, **fields):
+        response = client.post("/api/tickets", json={"title": title, **fields})
         self.assertEqual(response.status_code, 201, response.get_json())
         return response.get_json()
 
-    def create_ticket(self, title, **fields):
-        response = self.client.post("/api/tickets", json={"title": title, **fields})
-        self.assertEqual(response.status_code, 201, response.get_json())
-        return response.get_json()
-
-    def move_ticket(self, ticket, status):
-        return self.client.patch(
+    def move_ticket(self, client, ticket, status):
+        response = client.patch(
             f"/api/tickets/{ticket['id']}/status", json={"status": status}
         )
-
-    def test_empty_board_requires_a_sprint_before_creating_tickets(self):
-        response = self.client.get("/api/tickets")
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.get_json(), {"sprint_id": None, "tickets": []})
-        response = self.client.post("/api/tickets", json={"title": "First ticket"})
-        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.status_code, 200, response.get_json())
+        return response.get_json()
 
     def test_ticket_starts_in_todo_and_survives_app_restart(self):
-        sprint = self.start_sprint()
+        client = self.open_board()
+        self.assertEqual(client.get("/api/tickets").get_json(), {"tickets": []})
+
         ticket = self.create_ticket(
-            "  Review plan  ",
-            description="Read the outline",
-            due_date="2027-01-15",
-            status="done",
+            client, "  Review plan  ", description="Read the outline",
+            due_date="2027-01-15", status="done",
         )
         self.assertEqual(ticket["title"], "Review plan")
+        self.assertEqual(ticket["description"], "Read the outline")
+        self.assertEqual(ticket["due_date"], "2027-01-15")
         self.assertEqual(ticket["status"], "todo")
         self.assertIsNone(ticket["completed_at"])
+        self.assertIsNone(ticket["archived_at"])
 
-        restarted = create_app(self.config).test_client()
-        response = restarted.get("/api/tickets")
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(
-            response.get_json(), {"sprint_id": sprint["id"], "tickets": [ticket]}
-        )
-        saved_ticket = response.get_json()["tickets"][0]
-        self.assertEqual(saved_ticket["description"], "Read the outline")
-        self.assertEqual(saved_ticket["due_date"], "2027-01-15")
+        restarted = self.open_board()
+        self.assertEqual(restarted.get("/api/tickets").get_json(), {"tickets": [ticket]})
 
     def test_status_changes_update_completion_history(self):
-        self.start_sprint()
-        ticket = self.create_ticket("Finish plan")
+        client = self.open_board()
+        ticket = self.create_ticket(client, "Finish plan")
+        ongoing = self.move_ticket(client, ticket, "in_progress")
+        self.assertEqual(ongoing["status"], "in_progress")
+        self.assertIsNone(ongoing["completed_at"])
 
-        response = self.move_ticket(ticket, "in_progress")
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.get_json()["status"], "in_progress")
-        self.assertIsNone(response.get_json()["completed_at"])
-
-        response = self.move_ticket(ticket, "done")
-        self.assertEqual(response.status_code, 200)
-        done = response.get_json()
+        done = self.move_ticket(client, ticket, "done")
         self.assertEqual(done["status"], "done")
         year = datetime.fromisoformat(done["completed_at"]).year
         history_url = f"/api/tickets/completed?year={year}"
-        self.assertEqual(self.client.get(history_url).get_json()["tickets"], [done])
+        self.assertEqual(client.get(history_url).get_json()["tickets"], [done])
         self.assertEqual(
-            self.client.get(f"/api/tickets/completed?year={year - 1}").get_json()["tickets"],
+            client.get(f"/api/tickets/completed?year={year - 1}").get_json()["tickets"],
             [],
         )
-        self.assertEqual(self.move_ticket(ticket, "done").get_json(), done)
+        self.assertEqual(self.move_ticket(client, ticket, "done"), done)
 
-        response = self.move_ticket(ticket, "todo")
+        reopened = self.move_ticket(client, ticket, "todo")
+        self.assertEqual(reopened["status"], "todo")
+        self.assertIsNone(reopened["completed_at"])
+        self.assertEqual(client.get(history_url).get_json()["tickets"], [])
+
+    def test_bulk_archive_hides_only_done_tickets_and_preserves_history(self):
+        client = self.open_board()
+        todo = self.create_ticket(client, "Still to do")
+        ongoing = self.create_ticket(client, "Still working")
+        ongoing = self.move_ticket(client, ongoing, "in_progress")
+        finished = self.create_ticket(client, "Finished")
+        finished = self.move_ticket(client, finished, "done")
+        another = self.create_ticket(client, "Also finished")
+        another = self.move_ticket(client, another, "done")
+
+        response = client.post("/api/tickets/archive-completed")
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.get_json()["status"], "todo")
-        self.assertIsNone(response.get_json()["completed_at"])
-        self.assertEqual(self.client.get(history_url).get_json()["tickets"], [])
+        self.assertEqual(response.get_json(), {"archived_count": 2})
 
-    def test_rollover_keeps_done_tickets_in_the_previous_sprint(self):
-        january = self.start_sprint()
-        todo = self.create_ticket("Still to do")
-        ongoing = self.create_ticket("Still working")
-        finished = self.create_ticket("Finished")
-        self.assertEqual(self.move_ticket(ongoing, "in_progress").status_code, 200)
-        response = self.move_ticket(finished, "done")
-        self.assertEqual(response.status_code, 200)
-        done = response.get_json()
+        restarted = self.open_board()
+        visible = restarted.get("/api/tickets?include_archived=false").get_json()
+        self.assertEqual(visible, {"tickets": [todo, ongoing]})
+        self.assertEqual(restarted.get("/api/tickets").get_json(), visible)
 
-        february = self.start_sprint("2027-02")
-        active = self.client.get("/api/tickets").get_json()
-        self.assertEqual(active["sprint_id"], february["id"])
+        all_tickets = restarted.get("/api/tickets?include_archived=true").get_json()["tickets"]
+        self.assertEqual(all_tickets[:2], [todo, ongoing])
+        self.assertEqual(len(all_tickets), 4)
+        for original, archived in zip([finished, another], all_tickets[2:], strict=True):
+            self.assertIsNotNone(archived["archived_at"])
+            self.assertEqual(archived, {**original, "archived_at": archived["archived_at"]})
+            year = datetime.fromisoformat(original["completed_at"]).year
+            history = restarted.get("/api/tickets/completed", query_string={"year": year})
+            self.assertIn(archived, history.get_json()["tickets"])
+
+        repeated = restarted.post("/api/tickets/archive-completed")
+        self.assertEqual(repeated.get_json(), {"archived_count": 0})
         self.assertEqual(
-            {ticket["id"]: ticket["status"] for ticket in active["tickets"]},
-            {todo["id"]: "todo", ongoing["id"]: "in_progress"},
+            restarted.get("/api/tickets?include_archived=true").get_json()["tickets"],
+            all_tickets,
         )
 
-        previous = self.client.get(
-            "/api/tickets", query_string={"sprint_id": january["id"]}
-        ).get_json()
-        self.assertEqual(previous["tickets"], [done])
-        self.assertEqual(self.move_ticket(finished, "todo").status_code, 409)
-
-        year = datetime.fromisoformat(done["completed_at"]).year
-        history = self.client.get("/api/tickets/completed", query_string={"year": year})
-        self.assertEqual(history.get_json()["tickets"], [done])
-
-    def test_sprint_creation_is_repeatable_and_rejects_earlier_months(self):
-        sprint = self.start_sprint("2028-02")
-        self.assertEqual(sprint["end_date"], "2028-02-29")
-
-        repeated = self.client.post("/api/sprints", json={"month": "2028-02"})
-        self.assertEqual(repeated.status_code, 200)
-        self.assertEqual(repeated.get_json(), sprint)
-
-        earlier = self.client.post("/api/sprints", json={"month": "2028-01"})
-        self.assertEqual(earlier.status_code, 409)
+    def test_reopening_an_archived_ticket_returns_it_to_the_board(self):
+        client = self.open_board()
+        ticket = self.create_ticket(client, "Revisit")
+        self.move_ticket(client, ticket, "done")
         self.assertEqual(
-            self.client.get("/api/sprints").get_json(),
-            {"sprints": [sprint], "active_sprint_id": sprint["id"]},
+            client.post("/api/tickets/archive-completed").get_json(), {"archived_count": 1}
         )
+
+        reopened = self.move_ticket(client, ticket, "in_progress")
+        self.assertIsNone(reopened["archived_at"])
+        self.assertIsNone(reopened["completed_at"])
+        self.assertEqual(client.get("/api/tickets").get_json()["tickets"], [reopened])
+
+        self.move_ticket(client, ticket, "done")
+        self.assertEqual(
+            client.post("/api/tickets/archive-completed").get_json(), {"archived_count": 1}
+        )
+
+    def test_existing_sprint_database_upgrades_without_losing_tickets(self):
+        path = self.config["DATABASE"]
+        initial_migration = (
+            Path(__file__).resolve().parents[1]
+            / "backend/migrations/001_create_sprints_and_tickets.sql"
+        )
+        with closing(sqlite3.connect(path, autocommit=True)) as connection:
+            connection.execute("PRAGMA foreign_keys = ON")
+            connection.executescript(initial_migration.read_text(encoding="utf-8"))
+            connection.executescript("""
+                PRAGMA user_version = 1;
+                INSERT INTO sprints (id, start_date, end_date) VALUES
+                    (1, '2027-01-01', '2027-01-31'),
+                    (2, '2027-02-01', '2027-02-28');
+                INSERT INTO tickets (
+                    id, sprint_id, title, description, due_date, status, created_at, completed_at
+                ) VALUES
+                    (4, 1, 'Old done', 'Saved notes', '2027-01-12', 'done',
+                     '2027-01-02T00:00:00.000Z', '2027-01-10T12:00:00.000Z'),
+                    (9, 2, 'Open work', NULL, NULL, 'in_progress',
+                     '2027-01-31T00:00:00.000Z', NULL);
+            """)
+            connection.row_factory = sqlite3.Row
+            previous = [
+                dict(row) for row in connection.execute("SELECT * FROM tickets ORDER BY id")
+            ]
+
+        client = self.open_board()
+        for ticket in previous:
+            del ticket["sprint_id"]
+            ticket["archived_at"] = None
+        self.assertEqual(client.get("/api/tickets").get_json(), {"tickets": previous})
+        self.assertEqual(client.get("/api/sprints").status_code, 404)
+        self.assertEqual(
+            client.post("/api/tickets/archive-completed").get_json(), {"archived_count": 1}
+        )
+        self.assertEqual(client.get("/api/tickets").get_json(), {"tickets": previous[1:]})
+        history = client.get("/api/tickets/completed?year=2027").get_json()["tickets"]
+        self.assertEqual([ticket["id"] for ticket in history], [4])
+        self.assertGreater(self.create_ticket(client, "New ticket")["id"], 9)
 
     def test_invalid_inputs_return_json_errors(self):
-        self.start_sprint()
-        ticket = self.create_ticket("Existing ticket")
+        client = self.open_board()
+        ticket = self.create_ticket(client, "Existing ticket")
         invalid_requests = [
-            ("/api/sprints", {"month": "2027-13"}),
-            ("/api/tickets", []),
-            ("/api/tickets", {"title": "  "}),
-            ("/api/tickets", {"title": "Invalid due date", "due_date": "2027-02-29"}),
+            client.post("/api/tickets", json=[]),
+            client.post("/api/tickets", json={"title": "  "}),
+            client.post("/api/tickets", json={"title": "Invalid due date", "due_date": "2027-02-29"}),
+            client.patch(f"/api/tickets/{ticket['id']}/status", json={"status": "unknown"}),
+            client.get("/api/tickets?include_archived=maybe"),
+            client.get("/api/tickets/completed?year=bad"),
         ]
-        for endpoint, body in invalid_requests:
-            with self.subTest(endpoint=endpoint, body=body):
-                response = self.client.post(endpoint, json=body)
+        for response in invalid_requests:
+            with self.subTest(path=response.request.path, response=response.get_json()):
                 self.assertEqual(response.status_code, 400)
                 self.assertIn("error", response.get_json())
-
-        self.assertEqual(self.move_ticket(ticket, "unknown").status_code, 400)
-        self.assertEqual(self.client.get("/api/tickets?sprint_id=9999").status_code, 404)
-        self.assertEqual(self.client.get("/api/tickets/completed?year=bad").status_code, 400)
-        self.assertEqual(self.client.get("/api/tickets").get_json()["tickets"], [ticket])
+        self.assertEqual(
+            client.patch("/api/tickets/9999/status", json={"status": "done"}).status_code,
+            404,
+        )
+        self.assertEqual(client.get("/api/tickets").get_json()["tickets"], [ticket])

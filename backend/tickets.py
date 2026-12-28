@@ -4,7 +4,6 @@ import re
 from flask import Blueprint, abort, request
 
 from .db import get_db, transaction
-from .sprints import active_sprint
 from .validation import json_object
 
 routes = Blueprint("tickets", __name__, url_prefix="/api/tickets")
@@ -14,31 +13,14 @@ MAX_SQLITE_ID = 2**63 - 1
 
 @routes.get("")
 def list_tickets():
-    connection = get_db()
-    sprint_id = request.args.get("sprint_id")
-    if sprint_id is not None:
-        if not re.fullmatch(r"[0-9]{1,19}", sprint_id):
-            abort(400, "Sprint ID must be a positive integer.")
-        sprint_id = int(sprint_id)
-        if not 1 <= sprint_id <= MAX_SQLITE_ID:
-            abort(400, "Sprint ID is out of range.")
-
-    with transaction(connection):
-        if sprint_id is None:
-            sprint = active_sprint(connection)
-            if sprint is None:
-                return {"sprint_id": None, "tickets": []}
-        else:
-            sprint = connection.execute(
-                "SELECT * FROM sprints WHERE id = ?", (sprint_id,)
-            ).fetchone()
-            if sprint is None:
-                abort(404, "Sprint not found.")
-        rows = connection.execute(
-            "SELECT * FROM tickets WHERE sprint_id = ? ORDER BY id",
-            (sprint["id"],),
-        ).fetchall()
-    return {"sprint_id": sprint["id"], "tickets": [dict(row) for row in rows]}
+    include_archived = request.args.get("include_archived", "false")
+    if include_archived not in ("true", "false"):
+        abort(400, "include_archived must be true or false.")
+    rows = get_db().execute(
+        "SELECT * FROM tickets WHERE (? OR archived_at IS NULL) ORDER BY id",
+        (include_archived == "true",),
+    )
+    return {"tickets": [dict(row) for row in rows]}
 
 
 @routes.post("")
@@ -65,16 +47,13 @@ def create_ticket():
 
     connection = get_db()
     with transaction(connection, write=True):
-        sprint = active_sprint(connection)
-        if sprint is None:
-            abort(409, "Start a sprint before creating tickets.")
         ticket = connection.execute(
             """
-            INSERT INTO tickets (sprint_id, title, description, due_date)
-            VALUES (?, ?, ?, ?)
+            INSERT INTO tickets (title, description, due_date)
+            VALUES (?, ?, ?)
             RETURNING *
             """,
-            (sprint["id"], title.strip(), description, due_date),
+            (title.strip(), description, due_date),
         ).fetchone()
 
     return dict(ticket), 201
@@ -90,14 +69,6 @@ def move_ticket(ticket_id):
 
     connection = get_db()
     with transaction(connection, write=True):
-        ticket = connection.execute(
-            "SELECT sprint_id FROM tickets WHERE id = ?", (ticket_id,)
-        ).fetchone()
-        if ticket is None:
-            abort(404, "Ticket not found.")
-        if ticket["sprint_id"] != active_sprint(connection)["id"]:
-            abort(409, "Past sprints are read-only.")
-
         updated = connection.execute(
             """
             UPDATE tickets
@@ -105,14 +76,30 @@ def move_ticket(ticket_id):
                 completed_at = CASE WHEN :status = 'done'
                     THEN coalesce(completed_at, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
                     ELSE NULL
-                END
+                END,
+                archived_at = CASE WHEN :status = 'done' THEN archived_at ELSE NULL END
             WHERE id = :ticket_id
             RETURNING *
             """,
             {"status": status, "ticket_id": ticket_id},
         ).fetchone()
+        if updated is None:
+            abort(404, "Ticket not found.")
 
     return dict(updated)
+
+
+@routes.post("/archive-completed")
+def archive_completed_tickets():
+    connection = get_db()
+    with transaction(connection, write=True):
+        result = connection.execute(
+            """
+            UPDATE tickets SET archived_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+            WHERE status = 'done' AND archived_at IS NULL
+            """
+        )
+    return {"archived_count": result.rowcount}
 
 
 @routes.get("/completed")
