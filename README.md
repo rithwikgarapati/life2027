@@ -70,3 +70,21 @@ curl -fsS -X POST http://127.0.0.1:5000/api/tickets/archive-completed
 ```
 
 The tests use Flask's test client and temporary SQLite databases. You can run them with the local server stopped.
+
+## Run the frontend
+
+Use Node.js 20.19+ or 22.12+. Start Flask on port 8000 for the frontend proxy:
+
+```sh
+.venv/bin/python -m flask --app backend run --port 8000
+```
+
+In a second terminal, install dependencies and start React:
+
+```sh
+cd frontend
+npm ci
+npm run dev
+```
+
+Open [the board](http://localhost:5173). Run `npm run build` to generate the production bundle in `frontend/dist`.
