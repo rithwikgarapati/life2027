@@ -6,6 +6,7 @@ const columns = [
   { status: TicketStatus.DONE, label: 'Done', empty: 'Finished tickets appear here.' },
 ];
 
+// Render a ticket card with its title and any description or due date.
 function Ticket({ ticket }) {
   return (
     <li className="wrap-anywhere">
@@ -16,6 +17,7 @@ function Ticket({ ticket }) {
   );
 }
 
+// Group tickets by status and render each column with its count and cards.
 export default function Board({ tickets }) {
   return (
     <div className="grid gap-4 md:grid-cols-3">
