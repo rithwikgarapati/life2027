@@ -1,9 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { listTickets } from './ticketsApi.js';
 import { TicketStatus } from './ticketStatus.js';
 import Board from './Board.jsx';
+import TicketForm from './TicketForm.jsx';
+import Button from './Button.jsx';
 
 export default function KanbanPage() {
+  const ticketForm = useRef(null);
   const [tickets, setTickets] = useState(null);
   const [loadError, setLoadError] = useState('');
   const [attempt, setAttempt] = useState(0);
@@ -26,6 +29,10 @@ export default function KanbanPage() {
     <>
       <div className="mb-7 flex flex-wrap items-center justify-between gap-4">
         <h1 className="font-serif text-[clamp(2.75rem,5vw,4.75rem)] leading-none tracking-[-0.075em]">Task board</h1>
+        <Button primary type="button" disabled={tickets === null}
+          onClick={() => ticketForm.current.showModal()}>
+          <span aria-hidden="true">＋</span> New ticket
+        </Button>
       </div>
       {loadError ? (
         <div className="space-y-2 py-4" role="alert">
@@ -54,6 +61,9 @@ export default function KanbanPage() {
           <Board tickets={tickets} />
         </>
       )}
+      <TicketForm dialog={ticketForm} onCreate={(ticket) => {
+        setTickets((items) => [...items, ticket]);
+      }} />
     </>
   );
 }
