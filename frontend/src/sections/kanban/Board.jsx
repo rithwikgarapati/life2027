@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import Ticket from './Ticket.jsx';
 import { TicketStatus } from './ticketStatus.js';
 
@@ -26,14 +27,38 @@ const columns = [
 ];
 
 // Group tickets by status and render each column with its count and cards.
-export default function Board({ tickets }) {
+export default function Board({ tickets, onMove, busy }) {
+  const [dragged, setDragged] = useState(null);
+
+  function startDrag(event, ticket) {
+    event.dataTransfer.setData('text/plain', String(ticket.id));
+    event.dataTransfer.effectAllowed = 'move';
+    setDragged(ticket);
+  }
+
+  function drop(event, status) {
+    event.preventDefault();
+    setDragged(null);
+    if (dragged && event.dataTransfer.getData('text/plain') === String(dragged.id)) {
+      onMove(dragged, status);
+    }
+  }
+
   return (
     <div className="grid gap-5 md:grid-cols-3 xl:gap-6">
       {columns.map(({ status, label, empty, marker, badge }) => {
         const visible = tickets.filter((ticket) => ticket.status === status);
+        const canDrop = dragged && dragged.status !== status && !busy;
         return (
-          <section key={status} className="min-w-0 rounded-2xl border border-stone-200/80 bg-stone-200/30 p-4 md:min-h-80"
-            data-status={status} aria-labelledby={status}>
+          <section key={status} className="min-w-0 rounded-2xl border border-stone-200/80 bg-stone-200/30 p-4
+              data-drop-target:border-green-700 data-drop-target:bg-green-50 md:min-h-80"
+            data-status={status} aria-labelledby={status}
+            data-drop-target={canDrop ? '' : undefined}
+            onDragOver={canDrop ? (event) => {
+              event.preventDefault();
+              event.dataTransfer.dropEffect = 'move';
+            } : undefined}
+            onDrop={canDrop ? (event) => drop(event, status) : undefined}>
             <div className="mb-4 flex items-center gap-2.5">
               <span className={'size-2.5 shrink-0 rounded-full border-2 ' + marker} aria-hidden="true" />
               <h2 id={status} className="font-semibold tracking-tight">{label}</h2>
@@ -45,7 +70,12 @@ export default function Board({ tickets }) {
               <p className="rounded-lg border border-dashed border-stone-300/80 px-4 py-5 text-center text-sm text-stone-600">{empty}</p>
             ) : (
               <ul role="list" className="grid gap-3">
-                {visible.map((ticket) => <Ticket key={ticket.id} ticket={ticket} />)}
+                {visible.map((ticket) => (
+                  <Ticket key={ticket.id} ticket={ticket} busy={busy} onMove={onMove}
+                    statusOptions={columns}
+                    onDragStart={(event) => startDrag(event, ticket)}
+                    onDragEnd={() => setDragged(null)} />
+                ))}
               </ul>
             )}
           </section>

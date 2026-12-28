@@ -25,3 +25,7 @@ function jsonRequest(method, body) {
 export function createTicket(fields) {
   return request('', jsonRequest('POST', fields));
 }
+
+export function moveTicket(id, status) {
+  return request(`/${id}/status`, jsonRequest('PATCH', { status }));
+}

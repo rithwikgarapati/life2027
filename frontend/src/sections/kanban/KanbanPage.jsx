@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { listTickets } from './ticketsApi.js';
+import { listTickets, moveTicket } from './ticketsApi.js';
 import { TicketStatus } from './ticketStatus.js';
 import Board from './Board.jsx';
 import TicketForm from './TicketForm.jsx';
@@ -10,6 +10,8 @@ export default function KanbanPage() {
   const [tickets, setTickets] = useState(null);
   const [loadError, setLoadError] = useState('');
   const [attempt, setAttempt] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState('');
 
   useEffect(() => {
     const controller = new AbortController();
@@ -25,11 +27,28 @@ export default function KanbanPage() {
 
   const completed = tickets?.filter((ticket) => ticket.status === TicketStatus.DONE).length ?? 0;
 
+  async function move(ticket, status, restoreFocus) {
+    if (busy || ticket.status === status) return;
+    setBusy(true);
+    setActionError('');
+    try {
+      const updated = await moveTicket(ticket.id, status);
+      setTickets((items) => items.map((item) => item.id === updated.id ? updated : item));
+    } catch (error) {
+      setActionError(error.message);
+    } finally {
+      setBusy(false);
+      if (restoreFocus) {
+      requestAnimationFrame(() => document.getElementById(`move-ticket-${ticket.id}`)?.focus());
+      }
+    }
+  }
+
   return (
     <>
       <div className="mb-7 flex flex-wrap items-center justify-between gap-4">
         <h1 className="font-serif text-[clamp(2.75rem,5vw,4.75rem)] leading-none tracking-[-0.075em]">Task board</h1>
-        <Button primary type="button" disabled={tickets === null}
+        <Button primary type="button" disabled={tickets === null || busy}
           onClick={() => ticketForm.current.showModal()}>
           <span aria-hidden="true">＋</span> New ticket
         </Button>
@@ -58,7 +77,8 @@ export default function KanbanPage() {
               <span>{completed} of {tickets.length} done</span>
             </div>
           </div>
-          <Board tickets={tickets} />
+          {actionError && <p className="my-3 text-sm text-red-800" role="alert">{actionError}</p>}
+          <Board tickets={tickets} onMove={move} busy={busy} />
         </>
       )}
       <TicketForm dialog={ticketForm} onCreate={(ticket) => {
