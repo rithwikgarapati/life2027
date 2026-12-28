@@ -24,6 +24,7 @@ const columns = [
   },
 ];
 
+// Render a ticket card with its title and any description or due date.
 function Ticket({ ticket }) {
   return (
     <li className="rounded-lg border border-stone-200 bg-white p-4 wrap-anywhere shadow-xs">
@@ -34,6 +35,7 @@ function Ticket({ ticket }) {
   );
 }
 
+// Group tickets by status and render each column with its count and cards.
 export default function Board({ tickets }) {
   return (
     <div className="grid gap-4 md:grid-cols-3">
