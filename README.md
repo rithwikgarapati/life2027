@@ -2,11 +2,11 @@
 
 A personal site for everyday to-dos, long-term goals, and finances. The first feature is a Kanban board with To-do, In Progress, and Done columns.
 
-## Kanban plan
+## Kanban board
 
-1. Build the SQLite schema and JSON API for creating and moving tickets, archiving completed tickets, and reading completion history.
-2. Build the board and a form for the title, description, and optional due date.
-3. Connect drag-and-drop and an **Archive completed** button to the API. On the board, a proposed default is to show a red border on unfinished tickets starting 24 hours before the end of their due date in local time and keep it red while overdue.
+Create tickets with a title, description, and optional due date. New tickets start in To-do. Drag cards between columns or use the status selector on each card.
+
+Unfinished tickets show a red border starting 24 hours before the end of their due date in local time and keep it while overdue. **Archive completed tickets** hides Done tickets from the board and keeps them in completion history.
 
 ### Code organization
 
@@ -88,3 +88,5 @@ npm run dev
 ```
 
 Open [the board](http://localhost:5173). Run `npm run build` to generate the production bundle in `frontend/dist`.
+
+Run the frontend tests with `npm test` from `frontend/`.

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createTicket, listTickets, moveTicket } from './ticketsApi.js';
+import { archiveCompletedTickets, createTicket, listTickets, moveTicket } from './ticketsApi.js';
 
 test('lists visible tickets through the Flask API', async (context) => {
   const tickets = [{ id: 1, status: 'todo' }];
@@ -37,4 +37,15 @@ test('moves a ticket through the status endpoint', async (context) => {
   assert.equal(url, '/api/tickets/4/status');
   assert.equal(options.method, 'PATCH');
   assert.deepEqual(JSON.parse(options.body), { status: 'in_progress' });
+});
+
+test('archives completed tickets with the archive action', async (context) => {
+  const fetch = context.mock.method(globalThis, 'fetch', async () => (
+    Response.json({ archived_count: 2 })
+  ));
+  assert.equal(await archiveCompletedTickets(), 2);
+  assert.deepEqual(fetch.mock.calls[0].arguments, [
+    '/api/tickets/archive-completed',
+    { method: 'POST' },
+  ]);
 });

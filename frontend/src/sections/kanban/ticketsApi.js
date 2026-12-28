@@ -29,3 +29,8 @@ export function createTicket(fields) {
 export function moveTicket(id, status) {
   return request(`/${id}/status`, jsonRequest('PATCH', { status }));
 }
+
+export async function archiveCompletedTickets() {
+  const { archived_count: count } = await request('/archive-completed', { method: 'POST' });
+  return count;
+}

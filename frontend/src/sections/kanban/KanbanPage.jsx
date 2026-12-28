@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { listTickets, moveTicket } from './ticketsApi.js';
+import { archiveCompletedTickets, listTickets, moveTicket } from './ticketsApi.js';
 import { TicketStatus } from './ticketStatus.js';
 import Board from './Board.jsx';
 import TicketForm from './TicketForm.jsx';
@@ -12,6 +12,7 @@ export default function KanbanPage() {
   const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState('');
+  const [archiveMessage, setArchiveMessage] = useState('');
 
   useEffect(() => {
     const controller = new AbortController();
@@ -31,6 +32,7 @@ export default function KanbanPage() {
     if (busy || ticket.status === status) return;
     setBusy(true);
     setActionError('');
+    setArchiveMessage('');
     try {
       const updated = await moveTicket(ticket.id, status);
       setTickets((items) => items.map((item) => item.id === updated.id ? updated : item));
@@ -44,15 +46,38 @@ export default function KanbanPage() {
     }
   }
 
+  async function archive() {
+    if (busy || completed === 0) return;
+    setBusy(true);
+    setActionError('');
+    setArchiveMessage('');
+    try {
+      const count = await archiveCompletedTickets();
+      setArchiveMessage(count === 1 ? 'Archived 1 ticket.' : `Archived ${count} tickets.`);
+      setTickets(null);
+      setAttempt((value) => value + 1);
+    } catch (error) {
+      setActionError(error.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <>
       <div className="mb-7 flex flex-wrap items-center justify-between gap-4">
         <h1 className="font-serif text-[clamp(2.75rem,5vw,4.75rem)] leading-none tracking-[-0.075em]">Task board</h1>
-        <Button primary type="button" disabled={tickets === null || busy}
-          onClick={() => ticketForm.current.showModal()}>
-          <span aria-hidden="true">＋</span> New ticket
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" disabled={busy || completed === 0}
+            onClick={archive}>Archive completed tickets</Button>
+          <Button primary type="button" disabled={tickets === null || busy}
+            onClick={() => ticketForm.current.showModal()}>
+            <span aria-hidden="true">＋</span> New ticket
+          </Button>
+        </div>
       </div>
+      <p className="mb-3 text-sm text-green-900 empty:mb-0" role="status">{archiveMessage}</p>
+      {actionError && <p className="my-3 text-sm text-red-800" role="alert">{actionError}</p>}
       {loadError ? (
         <div className="space-y-2 py-4" role="alert">
           <p>{loadError}</p>
@@ -77,11 +102,11 @@ export default function KanbanPage() {
               <span>{completed} of {tickets.length} done</span>
             </div>
           </div>
-          {actionError && <p className="my-3 text-sm text-red-800" role="alert">{actionError}</p>}
           <Board tickets={tickets} onMove={move} busy={busy} />
         </>
       )}
       <TicketForm dialog={ticketForm} onCreate={(ticket) => {
+        setArchiveMessage('');
         setTickets((items) => [...items, ticket]);
       }} />
     </>
