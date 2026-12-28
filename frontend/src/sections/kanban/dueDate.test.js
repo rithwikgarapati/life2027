@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { dueDateDetails } from '../src/dueDate.js';
+import { dueDateDetails } from './dueDate.js';
 
 const ticket = { status: 'todo', due_date: '2027-01-10' };
 const time = (localDateTime) => new Date(localDateTime).getTime();

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { archiveCompletedTickets, createTicket, listTickets, moveTicket } from '../src/api.js';
+import { archiveCompletedTickets, createTicket, listTickets, moveTicket } from './ticketsApi.js';
 
 test('lists visible tickets through the Flask API', async (context) => {
   const tickets = [{ id: 1, status: 'todo' }];
