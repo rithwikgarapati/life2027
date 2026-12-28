@@ -29,8 +29,7 @@ def list_tickets():
     return {"tickets": [dict(row) for row in rows]}
 
 
-@routes.post("")
-def create_ticket():
+def ticket_details():
     body = json_object()
     title = body.get("title")
     if not isinstance(title, str) or not title.strip() or "\x00" in title:
@@ -51,6 +50,12 @@ def create_ticket():
         except ValueError:
             abort(400, "Due date must be a valid calendar date.")
 
+    return title.strip(), description, due_date
+
+
+@routes.post("")
+def create_ticket():
+    details = ticket_details()
     connection = get_db()
     with transaction(connection, write=True):
         ticket = connection.execute(
@@ -59,10 +64,35 @@ def create_ticket():
             VALUES (?, ?, ?)
             RETURNING *
             """,
-            (title.strip(), description, due_date),
+            details,
         ).fetchone()
 
     return dict(ticket), 201
+
+
+@routes.put("/<int:ticket_id>/details")
+def update_ticket_details(ticket_id):
+    if not 1 <= ticket_id <= MAX_SQLITE_ID:
+        abort(404, "Ticket not found.")
+
+    details = ticket_details()
+    connection = get_db()
+    with transaction(connection, write=True):
+        updated = connection.execute(
+            """
+            UPDATE tickets SET title = ?, description = ?, due_date = ?
+            WHERE id = ? AND archived_at IS NULL
+            RETURNING *
+            """,
+            (*details, ticket_id),
+        ).fetchone()
+        if updated is None:
+            exists = connection.execute("SELECT 1 FROM tickets WHERE id = ?", (ticket_id,)).fetchone()
+            if exists:
+                abort(409, "Archived tickets cannot be edited.")
+            abort(404, "Ticket not found.")
+
+    return dict(updated)
 
 
 @routes.patch("/<int:ticket_id>/status")

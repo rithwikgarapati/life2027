@@ -49,6 +49,35 @@ class BackendTest(TestCase):
         restarted = self.open_board()
         self.assertEqual(restarted.get("/api/tickets").get_json(), {"tickets": [ticket]})
 
+    def test_edits_details_and_clears_optional_fields_on_a_done_ticket(self):
+        client = self.open_board()
+        ticket = self.move_ticket(client, self.create_ticket(client, "First title"), "done")
+        url = f"/api/tickets/{ticket['id']}/details"
+        details = {"title": "Revised title", "description": "New notes", "due_date": "2027-02-28"}
+        saved = client.put(url, json=details)
+        self.assertEqual(saved.status_code, 200)
+        self.assertEqual(saved.get_json(), {**ticket, **details})
+
+        cleared = {**details, "description": None, "due_date": None}
+        self.assertEqual(client.put(url, json=cleared).status_code, 200)
+        self.assertEqual(self.open_board().get("/api/tickets").get_json(), {"tickets": [{**ticket, **cleared}]})
+
+    def test_rejects_invalid_details_and_edits_to_archived_tickets(self):
+        client = self.open_board()
+        ticket = self.create_ticket(client, "Before archive")
+        url = f"/api/tickets/{ticket['id']}/details"
+        for details in ({"title": " "}, {"title": "Valid", "due_date": "2027-02-29"}):
+            with self.subTest(details=details):
+                self.assertEqual(client.put(url, json=details).status_code, 400)
+        self.assertEqual(client.put("/api/tickets/999/details", json={"title": "Valid"}).status_code, 404)
+
+        done = self.move_ticket(client, ticket, "done")
+        client.post("/api/tickets/archive-completed")
+        saved = client.put(url, json={"title": "After archive"})
+        self.assertEqual(saved.status_code, 409)
+        archived, = client.get("/api/tickets?include_archived=true").get_json()["tickets"]
+        self.assertEqual(archived, {**done, "archived_at": archived["archived_at"]})
+
     def test_status_changes_update_completion_history(self):
         client = self.open_board()
         ticket = self.create_ticket(client, "Finish plan")
