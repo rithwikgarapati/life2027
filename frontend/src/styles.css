@@ -316,3 +316,10 @@ progress::-moz-progress-bar { background: #3f6c50; }
   cursor: pointer;
   font-size: .77rem;
 }
+
+.ticket[data-urgent] {
+  border-color: #b34a46;
+  box-shadow: inset 3px 0 #b34a46;
+}
+
+.ticket[data-urgent] time { color: #983b39; font-weight: 650; }

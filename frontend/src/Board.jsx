@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { dueDateDetails } from './dueDate.js';
 
 export const columns = [
   { status: 'todo', label: 'To-do', empty: 'New tickets start here.' },
@@ -6,12 +7,17 @@ export const columns = [
   { status: 'done', label: 'Done', empty: 'Finished tickets appear here.' },
 ];
 
-function Ticket({ ticket, busy, onMove, onDragStart, onDragEnd }) {
+function Ticket({ ticket, now, busy, onMove, onDragStart, onDragEnd }) {
+  const due = dueDateDetails(ticket, now);
   return (
-    <li className="ticket" draggable={!busy} onDragStart={onDragStart} onDragEnd={onDragEnd}>
+    <li className="ticket" data-urgent={due?.urgency || undefined} draggable={!busy} onDragStart={onDragStart} onDragEnd={onDragEnd}>
       <h3>{ticket.title}</h3>
       {ticket.description && <p>{ticket.description}</p>}
-      {ticket.due_date && <time dateTime={ticket.due_date}>{ticket.due_date}</time>}
+      {due && (
+        <time dateTime={ticket.due_date}>
+          {due.urgency || 'Due'} · {due.displayDate}
+        </time>
+      )}
       <select className="ticket-move" id={`move-ticket-${ticket.id}`}
         aria-label={`Move ${ticket.title}`} value={ticket.status} disabled={busy}
         onChange={(event) => onMove(ticket, event.target.value, true)}>
@@ -25,6 +31,17 @@ function Ticket({ ticket, busy, onMove, onDragStart, onDragEnd }) {
 
 export default function Board({ tickets, onMove, busy }) {
   const [dragged, setDragged] = useState(null);
+  const [now, setNow] = useState(Date.now);
+
+  useEffect(() => {
+    const refreshClock = () => setNow(Date.now());
+    const timer = window.setInterval(refreshClock, 60_000);
+    document.addEventListener('visibilitychange', refreshClock);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', refreshClock);
+    };
+  }, []);
 
   function startDrag(event, ticket) {
     event.dataTransfer.setData('text/plain', String(ticket.id));
@@ -63,7 +80,7 @@ export default function Board({ tickets, onMove, busy }) {
             ) : (
               <ul className="ticket-list">
                 {visible.map((ticket) => (
-                  <Ticket key={ticket.id} ticket={ticket} busy={busy} onMove={onMove}
+                  <Ticket key={ticket.id} ticket={ticket} now={now} busy={busy} onMove={onMove}
                     onDragStart={(event) => startDrag(event, ticket)}
                     onDragEnd={() => setDragged(null)} />
                 ))}
