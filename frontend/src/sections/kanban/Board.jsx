@@ -26,6 +26,7 @@ const columns = [
   },
 ];
 
+// Render a ticket card with its title and any description or due date.
 function Ticket({ ticket, now, busy, onMove, onDragStart, onDragEnd }) {
   const due = dueDateDetails(ticket, now);
   return (
@@ -54,6 +55,7 @@ function Ticket({ ticket, now, busy, onMove, onDragStart, onDragEnd }) {
   );
 }
 
+// Group tickets by status and render each column with its count and cards.
 export default function Board({ tickets, onMove, busy }) {
   const [dragged, setDragged] = useState(null);
   const [now, setNow] = useState(Date.now);
