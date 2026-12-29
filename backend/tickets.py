@@ -29,8 +29,7 @@ def list_tickets():
     return {"tickets": [dict(row) for row in rows]}
 
 
-def ticket_details():
-    body = json_object()
+def ticket_details(body):
     title = body.get("title")
     if not isinstance(title, str) or not title.strip() or "\x00" in title:
         abort(400, "Title must be nonblank text without null characters.")
@@ -55,7 +54,7 @@ def ticket_details():
 
 @routes.post("")
 def create_ticket():
-    details = ticket_details()
+    details = ticket_details(json_object())
     connection = get_db()
     with transaction(connection, write=True):
         ticket = connection.execute(
@@ -75,7 +74,7 @@ def update_ticket_details(ticket_id):
     if not 1 <= ticket_id <= MAX_SQLITE_ID:
         abort(404, "Ticket not found.")
 
-    details = ticket_details()
+    details = ticket_details(json_object())
     connection = get_db()
     with transaction(connection, write=True):
         updated = connection.execute(

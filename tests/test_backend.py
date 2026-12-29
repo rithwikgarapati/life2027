@@ -62,15 +62,29 @@ class BackendTest(TestCase):
         self.assertEqual(client.put(url, json=cleared).status_code, 200)
         self.assertEqual(self.open_board().get("/api/tickets").get_json(), {"tickets": [{**ticket, **cleared}]})
 
-    def test_rejects_invalid_details_and_edits_to_archived_tickets(self):
+    def test_rejects_invalid_details_without_changing_ticket(self):
         client = self.open_board()
-        ticket = self.create_ticket(client, "Before archive")
+        ticket = self.create_ticket(
+            client, "Original title", description="Original notes", due_date="2027-02-28"
+        )
         url = f"/api/tickets/{ticket['id']}/details"
         for details in ({"title": " "}, {"title": "Valid", "due_date": "2027-02-29"}):
             with self.subTest(details=details):
                 self.assertEqual(client.put(url, json=details).status_code, 400)
-        self.assertEqual(client.put("/api/tickets/999/details", json={"title": "Valid"}).status_code, 404)
+                self.assertEqual(client.get("/api/tickets").get_json(), {"tickets": [ticket]})
 
+    def test_rejects_unavailable_ticket_ids_for_edits(self):
+        client = self.open_board()
+        for ticket_id in (999, 0, 2**63):
+            with self.subTest(ticket_id=ticket_id):
+                response = client.put(f"/api/tickets/{ticket_id}/details", json={"title": "Valid"})
+                self.assertEqual(response.status_code, 404)
+                self.assertEqual(response.get_json(), {"error": "Ticket not found."})
+
+    def test_rejects_edits_to_archived_tickets(self):
+        client = self.open_board()
+        ticket = self.create_ticket(client, "Before archive")
+        url = f"/api/tickets/{ticket['id']}/details"
         done = self.move_ticket(client, ticket, "done")
         client.post("/api/tickets/archive-completed")
         saved = client.put(url, json={"title": "After archive"})
