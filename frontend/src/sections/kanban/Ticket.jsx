@@ -8,15 +8,11 @@ const statusColors = {
   [TicketStatus.DONE]: 'bg-[#DCFCE7] text-[#166534]',
 };
 
-const dueColors = {
-  'Due soon': 'bg-[#FFFBEB] text-[#92400E]',
-  Overdue: 'bg-[#FEF2F2] text-[#991B1B]',
-};
-
 // Render a ticket card with its title and any description or due date.
 export default function Ticket({ ticket, now, busy, onMove, onEdit, onDragStart, onDragEnd, statusOptions }) {
   const [expanded, setExpanded] = useState(false);
   const due = dueDateDetails(ticket, now);
+  const urgent = Boolean(due?.urgency);
   const descriptionId = `ticket-description-${ticket.id}`;
   const showFullDescription = Boolean(ticket.description && expanded);
 
@@ -24,9 +20,9 @@ export default function Ticket({ ticket, now, busy, onMove, onEdit, onDragStart,
     <li className="group flex h-40 flex-col rounded-xl border border-stone-200/80 bg-white p-3 wrap-anywhere
         [&[draggable=true]]:cursor-grab active:[&[draggable=true]]:cursor-grabbing
         data-expanded:h-auto data-expanded:min-h-40
-        data-overdue:border-red-700 data-overdue:inset-shadow-[3px_0] data-overdue:inset-shadow-red-700"
+        data-urgent:border-red-700 data-urgent:inset-shadow-[3px_0] data-urgent:inset-shadow-red-700"
       data-expanded={showFullDescription || undefined}
-      data-overdue={due?.urgency === 'Overdue' || undefined}
+      data-urgent={urgent || undefined}
       draggable={!busy} onDragStart={onDragStart} onDragEnd={onDragEnd}>
       <div className="flex items-start justify-between gap-3">
         <h3 className="line-clamp-2 min-w-0 font-semibold leading-tight text-[#052E16]
@@ -59,7 +55,7 @@ export default function Ticket({ ticket, now, busy, onMove, onEdit, onDragStart,
       <div className="mt-auto flex flex-col items-start gap-1 pt-1">
         {due && (
           <time className={`rounded-md px-2 py-px text-xs font-medium tabular-nums
-            ${dueColors[due.urgency] ?? 'bg-[#F1F5F9] text-[#475569]'}`} dateTime={ticket.due_date}>
+            ${urgent ? 'bg-[#FEF2F2] text-[#991B1B]' : 'bg-[#F1F5F9] text-[#475569]'}`} dateTime={ticket.due_date}>
             {due.urgency || 'Due'} · {due.displayDate}
           </time>
         )}
