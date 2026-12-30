@@ -173,7 +173,7 @@ class BackendTest(TestCase):
         path = self.config["DATABASE"]
         initial_migration = (
             Path(__file__).resolve().parents[1]
-            / "backend/migrations/001_create_sprints_and_tickets.sql"
+            / "migrations/001_create_sprints_and_tickets.sql"
         )
         with closing(sqlite3.connect(path, autocommit=True)) as connection:
             connection.execute("PRAGMA foreign_keys = ON")
