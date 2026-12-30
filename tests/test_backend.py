@@ -49,6 +49,49 @@ class BackendTest(TestCase):
         restarted = self.open_board()
         self.assertEqual(restarted.get("/api/tickets").get_json(), {"tickets": [ticket]})
 
+    def test_edits_details_and_clears_optional_fields_on_a_done_ticket(self):
+        client = self.open_board()
+        ticket = self.move_ticket(client, self.create_ticket(client, "First title"), "done")
+        url = f"/api/tickets/{ticket['id']}/details"
+        details = {"title": "Revised title", "description": "New notes", "due_date": "2027-02-28"}
+        saved = client.put(url, json=details)
+        self.assertEqual(saved.status_code, 200)
+        self.assertEqual(saved.get_json(), {**ticket, **details})
+
+        cleared = {**details, "description": None, "due_date": None}
+        self.assertEqual(client.put(url, json=cleared).status_code, 200)
+        self.assertEqual(self.open_board().get("/api/tickets").get_json(), {"tickets": [{**ticket, **cleared}]})
+
+    def test_rejects_invalid_details_without_changing_ticket(self):
+        client = self.open_board()
+        ticket = self.create_ticket(
+            client, "Original title", description="Original notes", due_date="2027-02-28"
+        )
+        url = f"/api/tickets/{ticket['id']}/details"
+        for details in ({"title": " "}, {"title": "Valid", "due_date": "2027-02-29"}):
+            with self.subTest(details=details):
+                self.assertEqual(client.put(url, json=details).status_code, 400)
+                self.assertEqual(client.get("/api/tickets").get_json(), {"tickets": [ticket]})
+
+    def test_rejects_unavailable_ticket_ids_for_edits(self):
+        client = self.open_board()
+        for ticket_id in (999, 0, 2**63):
+            with self.subTest(ticket_id=ticket_id):
+                response = client.put(f"/api/tickets/{ticket_id}/details", json={"title": "Valid"})
+                self.assertEqual(response.status_code, 404)
+                self.assertEqual(response.get_json(), {"error": "Ticket not found."})
+
+    def test_rejects_edits_to_archived_tickets(self):
+        client = self.open_board()
+        ticket = self.create_ticket(client, "Before archive")
+        url = f"/api/tickets/{ticket['id']}/details"
+        done = self.move_ticket(client, ticket, "done")
+        client.post("/api/tickets/archive-completed")
+        saved = client.put(url, json={"title": "After archive"})
+        self.assertEqual(saved.status_code, 409)
+        archived, = client.get("/api/tickets?include_archived=true").get_json()["tickets"]
+        self.assertEqual(archived, {**done, "archived_at": archived["archived_at"]})
+
     def test_status_changes_update_completion_history(self):
         client = self.open_board()
         ticket = self.create_ticket(client, "Finish plan")
