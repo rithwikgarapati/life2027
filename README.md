@@ -90,3 +90,14 @@ npm run dev
 Open [the board](http://localhost:5173). Run `npm run build` to generate the production bundle in `frontend/dist`.
 
 Run the frontend tests with `npm test` from `frontend/`.
+
+Run the Chromium browser test from `frontend/` with the Python environment from
+the backend setup active:
+
+```sh
+npx playwright install --only-shell chromium
+npm run test:e2e
+```
+
+Playwright builds the board and starts a test server on port 4174 with a
+temporary SQLite database.
