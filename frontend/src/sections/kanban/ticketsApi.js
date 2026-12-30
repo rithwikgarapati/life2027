@@ -26,6 +26,10 @@ export function createTicket(fields) {
   return request('', jsonRequest('POST', fields));
 }
 
+export function updateTicketDetails(id, fields) {
+  return request(`/${id}/details`, jsonRequest('PUT', fields));
+}
+
 export function moveTicket(id, status) {
   return request(`/${id}/status`, jsonRequest('PATCH', { status }));
 }
