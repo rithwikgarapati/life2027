@@ -20,7 +20,7 @@ Unfinished tickets show a red border starting 24 hours before the end of their d
 | `backend/db.py` | Connections, migrations, and transactions |
 | `backend/migrations/` | Versioned SQL schema changes |
 | `backend/tickets.py` | Create, list, move, and archive tickets and read completion history |
-| `tests/test_backend.py` | API and migration tests using temporary databases |
+| `backend/tests/` | Validation unit tests and API and migration tests using temporary databases |
 
 ### Archive rules
 
@@ -66,7 +66,7 @@ curl -fsS -X POST http://127.0.0.1:5000/api/tickets/archive-completed
 ## Run backend tests
 
 ```sh
-.venv/bin/python -m unittest discover -s tests -v
+.venv/bin/python -m unittest discover -s backend/tests -v
 ```
 
 The tests use Flask's test client and temporary SQLite databases. You can run them with the local server stopped.
