@@ -7,6 +7,7 @@ import Button from './Button.jsx';
 
 export default function KanbanPage() {
   const ticketForm = useRef(null);
+  const [editingTicket, setEditingTicket] = useState(null);
   const [tickets, setTickets] = useState(null);
   const [loadError, setLoadError] = useState('');
   const [attempt, setAttempt] = useState(0);
@@ -26,7 +27,15 @@ export default function KanbanPage() {
     return () => controller.abort();
   }, [attempt]);
 
+  useEffect(() => {
+    if (editingTicket) ticketForm.current.showModal();
+  }, [editingTicket]);
+
   const completed = tickets?.filter((ticket) => ticket.status === TicketStatus.DONE).length ?? 0;
+
+  function replaceTicket(updated) {
+    setTickets((items) => items.map((item) => item.id === updated.id ? updated : item));
+  }
 
   async function move(ticket, status, restoreFocus) {
     if (busy || ticket.status === status) return;
@@ -35,7 +44,7 @@ export default function KanbanPage() {
     setArchiveMessage('');
     try {
       const updated = await moveTicket(ticket.id, status);
-      setTickets((items) => items.map((item) => item.id === updated.id ? updated : item));
+      replaceTicket(updated);
     } catch (error) {
       setActionError(error.message);
     } finally {
@@ -102,13 +111,14 @@ export default function KanbanPage() {
               <span>{completed} of {tickets.length} done</span>
             </div>
           </div>
-          <Board tickets={tickets} onMove={move} busy={busy} />
+          <Board tickets={tickets} onMove={move} onEdit={setEditingTicket} busy={busy} />
         </>
       )}
-      <TicketForm dialog={ticketForm} onCreate={(ticket) => {
-        setArchiveMessage('');
-        setTickets((items) => [...items, ticket]);
-      }} />
+      <TicketForm dialog={ticketForm} ticket={editingTicket} onUpdate={replaceTicket}
+        onClose={() => setEditingTicket(null)} onCreate={(ticket) => {
+          setArchiveMessage('');
+          setTickets((items) => [...items, ticket]);
+        }} />
     </>
   );
 }

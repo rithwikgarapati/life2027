@@ -27,7 +27,7 @@ const columns = [
 ];
 
 // Group tickets by status and render each column with its count and cards.
-export default function Board({ tickets, onMove, busy }) {
+export default function Board({ tickets, onMove, onEdit, busy }) {
   const [dragged, setDragged] = useState(null);
   const [now, setNow] = useState(Date.now);
 
@@ -83,7 +83,7 @@ export default function Board({ tickets, onMove, busy }) {
               <ul role="list" className="grid gap-3">
                 {visible.map((ticket) => (
                   <Ticket key={ticket.id} ticket={ticket} now={now} busy={busy} onMove={onMove}
-                    statusOptions={columns}
+                    statusOptions={columns} onEdit={onEdit}
                     onDragStart={(event) => startDrag(event, ticket)}
                     onDragEnd={() => setDragged(null)} />
                 ))}
