@@ -10,8 +10,8 @@ const statusColors = {
 
 const deadlineColors = {
   'Due soon': {
-    card: 'data-urgent:border-red-400 data-urgent:inset-shadow-red-400',
-    date: 'bg-[#FEF2F2] text-[#B91C1C]',
+    card: 'data-urgent:border-red-300 data-urgent:inset-shadow-red-300',
+    date: 'bg-[#FFF5F5] text-[#C52222]',
   },
   Overdue: {
     card: 'data-urgent:border-red-700 data-urgent:inset-shadow-red-700',
