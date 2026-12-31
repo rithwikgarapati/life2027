@@ -74,12 +74,12 @@ export default function KanbanPage() {
 
   return (
     <>
-      <div className="mb-7 flex flex-wrap items-center justify-between gap-4">
-        <h1 className="font-serif text-[clamp(2.75rem,5vw,4.75rem)] leading-none tracking-[-0.075em]">Task board</h1>
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <h1 className="font-serif text-[clamp(1.875rem,3.33vw,3.25rem)] leading-none tracking-[-0.06em]">Task board</h1>
         <div className="flex flex-wrap gap-2">
-          <Button type="button" disabled={busy || completed === 0}
+          <Button compact type="button" disabled={busy || completed === 0}
             onClick={archive}>Archive completed tickets</Button>
-          <Button primary type="button" disabled={tickets === null || busy}
+          <Button primary compact type="button" disabled={tickets === null || busy}
             onClick={() => ticketForm.current.showModal()}>
             <span aria-hidden="true">＋</span> New ticket
           </Button>

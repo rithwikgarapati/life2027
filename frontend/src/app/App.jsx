@@ -10,7 +10,7 @@ export default function App() {
           Life <span className="text-lime-200">2027</span>
         </div>
       </header>
-      <main className="mx-auto max-w-7xl px-4 py-10 md:px-6 md:py-16">
+      <main className="mx-auto max-w-7xl px-4 pt-7 pb-10 md:px-6 md:pt-11 md:pb-16">
         <KanbanPage />
       </main>
     </div>
